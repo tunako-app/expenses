@@ -119,10 +119,13 @@ describe('an immediate departure', () => {
       async () => (await t.get('nadia', `/api/reports/${open.id}`)).body.state === 'submitted',
       15_000,
     );
-    const lc = (await t.outbox('app.tunako.expenses.lifecycle.reported')).filter(
-      (e) => e.data.phase === 'departure' && e.data.employeeUrn.endsWith('e-nadia'),
-    );
-    expect(lc).toHaveLength(1);
+    // The report to People is written in its own transaction, after the drafts are submitted: wait for it too.
+    const reported = async () =>
+      (await t.outbox('app.tunako.expenses.lifecycle.reported')).filter(
+        (e) => e.data.phase === 'departure' && e.data.employeeUrn.endsWith('e-nadia'),
+      );
+    await waitFor(async () => (await reported()).length > 0, 15_000);
+    expect(await reported()).toHaveLength(1);
   });
 });
 
