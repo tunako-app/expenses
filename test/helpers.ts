@@ -190,10 +190,20 @@ export async function startExpenses(opts: { apps?: AppId[] } = {}) {
     }
   >();
   const folders = new Map<string, { id: string; urn: string; name: string; parentId: string }>();
-  const driveState = { trashed: [] as string[], shares: [] as Array<{ file: string; userId: string }> };
+  const driveState = {
+    trashed: [] as string[],
+    shares: [] as Array<{ file: string; userId: string; actAs: string | null }>,
+  };
   const driveFake = await new Fake(({ method, url, body, headers }, send) => {
     const actAs = (headers['x-tunako-act-as'] as string | undefined) ?? null;
-    if (url.pathname === '/api/spaces')
+    // Like the real Drive: the spaces are listed by `GET /api/folders` without a parent when acting for a user
+    // (`/api/spaces` refuses `X-Tunako-Act-As`).
+    if (url.pathname === '/api/spaces' && actAs)
+      return send(403, { message: 'x-tunako-act-as is not accepted' });
+    if (
+      url.pathname === '/api/spaces' ||
+      (url.pathname === '/api/folders' && method === 'GET' && !url.searchParams.get('parentId'))
+    )
       return send(200, [
         {
           id: `space-personal-${actAs}`,
@@ -240,7 +250,7 @@ export async function startExpenses(opts: { apps?: AppId[] } = {}) {
     if ((m = /^\/api\/files\/([^/]+)\/download$/.exec(url.pathname)))
       return files.get(m[1]) ? send(200, files.get(m[1])?.bytes) : send(404);
     if ((m = /^\/api\/files\/([^/]+)\/shares$/.exec(url.pathname)) && method === 'POST') {
-      driveState.shares.push({ file: m[1], userId: JSON.parse(body.toString()).userId });
+      driveState.shares.push({ file: m[1], userId: JSON.parse(body.toString()).userId, actAs });
       return send(204);
     }
     if ((m = /^\/api\/files\/([^/]+)$/.exec(url.pathname)) && method === 'DELETE') {

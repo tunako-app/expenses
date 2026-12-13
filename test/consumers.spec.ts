@@ -96,6 +96,36 @@ describe('a manager change in People', () => {
   });
 });
 
+describe('an immediate departure', () => {
+  it('settles by itself once the event is committed: the draft is submitted and People is told', async () => {
+    await t.hire('nadia', 'Nadia Roux', { manager: 'sofia' });
+    const open = await draft('nadia', 'Brouillon du dernier jour');
+    await t.call('nadia', 'POST', '/api/expenses', {
+      date: '2026-12-09',
+      merchant: 'Parking',
+      categoryId: cat.id,
+      amount: { amount: 4, currency: 'EUR' },
+      paymentMeans: 'company_paid',
+      reportId: open.id,
+      receiptIds: [(await t.call('nadia', 'POST', '/api/receipts', receiptForm(PNG, 'p.png'))).body.id],
+    });
+    await t.publish('app.tunako.people.employee.left', 'urn:tunako:acme:people:employee:e-nadia', {
+      employeeUrn: 'urn:tunako:acme:people:employee:e-nadia',
+      userId: 'nadia',
+      endDate: t.clock.today(),
+      refs: [],
+    });
+    await waitFor(
+      async () => (await t.get('nadia', `/api/reports/${open.id}`)).body.state === 'submitted',
+      15_000,
+    );
+    const lc = (await t.outbox('app.tunako.expenses.lifecycle.reported')).filter(
+      (e) => e.data.phase === 'departure' && e.data.employeeUrn.endsWith('e-nadia'),
+    );
+    expect(lc).toHaveLength(1);
+  });
+});
+
 describe('a departure', () => {
   it('blocks new expenses after the last day, submits the drafts with the mention départ and reports to People', async () => {
     await t.hire('julien', 'Julien Moreau', { manager: 'sofia' });
@@ -150,7 +180,7 @@ describe('a departure', () => {
     const loosest = (await t.get('julien', `/api/expenses/${loose.id}`)).body;
     expect(loosest.state).toBe('submitted');
     const lc = (await t.outbox('app.tunako.expenses.lifecycle.reported')).filter(
-      (e) => e.data.phase === 'departure',
+      (e) => e.data.phase === 'departure' && e.data.employeeUrn.endsWith('e-julien'),
     );
     expect(lc).toHaveLength(1);
     expect(lc[0].data).toMatchObject({

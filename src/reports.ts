@@ -683,7 +683,7 @@ export class Reports {
     return this.view(next);
   }
 
-  /** The approver gets read access to the receipts when the report is submitted. Best effort: see `Drive.share`. */
+  /** The approver gets read access to the receipts when the report is submitted (best effort: a warning if Drive refuses). */
   private async shareReceipts(reportId: string, approverId: string): Promise<void> {
     const { rows } = await this.db.query<ReceiptRow>(
       'SELECT r.* FROM receipts r JOIN expenses e ON e.id = r.expense_id WHERE e.report_id = $1',
@@ -691,7 +691,7 @@ export class Reports {
     );
     for (const r of rows)
       await this.drive
-        .share(r.file_id, approverId)
+        .share(r.file_id, approverId, r.owner_id)
         .catch((e) => this.log.warn(`receipt not shared: ${(e as Error).message}`));
   }
 

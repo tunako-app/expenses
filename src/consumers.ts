@@ -219,8 +219,11 @@ export class InboundConsumers implements OnModuleInit {
       'UPDATE profiles SET ends_on = $2, user_id = coalesce(user_id, $3) WHERE employee_urn = $1',
       [d.employeeUrn, d.endDate, d.userId],
     );
+    // The last day is today or past: settle now, but once the inbox transaction has committed. `run()` reads the profile
+    // this handler has just written, from another connection: started in a microtask it can run first and find nothing,
+    // and the leaver would wait for the hourly job.
     if (d.endDate <= this.clock.today())
-      queueMicrotask(() => void this.departures.run().catch((e) => this.log.warn(e.message)));
+      setTimeout(() => void this.departures.run().catch((e) => this.log.warn(e.message)), 1_000).unref();
   }
 
   private async approles(d: EventData<'app.tunako.id.team.approles.changed'>): Promise<void> {

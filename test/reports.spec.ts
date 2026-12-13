@@ -110,7 +110,8 @@ describe('the life of a report', () => {
     });
     // the approver has read access to the receipts in Drive
     await new Promise((r) => setTimeout(r, 200));
-    expect(t.drive.shares.some((s) => s.userId === 'sofia')).toBe(true);
+    // Read access for the approver, given as the owner of the receipt (only the owner shares).
+    expect(t.drive.shares.some((s) => s.userId === 'sofia' && s.actAs === 'camille')).toBe(true);
     // submitted: no change any more
     expect((await t.patch('camille', `/api/expenses/${over.id}`, { comment: 'x' })).status).toBe(409);
     expect((await t.del('camille', `/api/expenses/${over.id}`)).status).toBe(409);

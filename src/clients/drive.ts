@@ -36,10 +36,11 @@ export class Drive {
     );
     if (cached.rows[0])
       return { id: cached.rows[0].folder_id, urn: cached.rows[0].urn, name: names.at(-1) ?? '' };
+    // The spaces are `GET /api/folders` without a parent: `/api/spaces` does not take `X-Tunako-Act-As`.
     const spaces = await this.peers.json<Array<DriveFolder & { spaceKind?: string }>>(
       'drive',
       'GET',
-      '/api/spaces',
+      '/api/folders',
       {
         actAs,
       },
@@ -109,9 +110,13 @@ export class Drive {
     return this.peers.json<void>('drive', 'DELETE', `/api/files/${encodeURIComponent(fileId)}`);
   }
 
-  /** Read access for a user (the approver when a report is submitted). Best effort, see `trash`. */
-  share(fileId: string, userId: string): Promise<void> {
+  /**
+   * Read access for a user (the approver when a report is submitted). Only the owner of a file shares it: Expenses
+   * acts as the employee, and Drive lets a service account acting for a user give read access to a person, no more.
+   */
+  share(fileId: string, userId: string, ownerId: string): Promise<void> {
     return this.peers.json<void>('drive', 'POST', `/api/files/${encodeURIComponent(fileId)}/shares`, {
+      actAs: ownerId,
       body: { userId, role: 'reader' },
     });
   }
