@@ -54,6 +54,12 @@ Read by `@tunako/nest`: `TUNAKO_ORG`, `TUNAKO_APPS`, `HOST`, `PORT` (5112), `DAT
 
 Tests also read `PLATFORM_DIR` (where `stack/openfga/model.json` is).
 
+## Image
+
+Pushing a tag `v*` (for example `git tag v2026.12.1 && git push origin v2026.12.1`) runs `.github/workflows/release.yml`,
+which publishes `ghcr.io/tunako-app/expenses:<version>` and `:latest` for `linux/amd64` and `linux/arm64`, with a provenance
+attestation. The image listens on port 5112.
+
 ## How it fits in the suite
 
 - One account for every app, through [Tunako ID](https://github.com/tunako-app/id).
